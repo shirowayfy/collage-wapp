@@ -295,46 +295,27 @@ defineExpose({
 /* Responsive design */
 @media (max-width: 768px) {
   .filter-container {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
     padding: 0.75rem;
-    max-width: 350px;
   }
 
   .filter-field {
-    width: 200px;
+    width: 100%;
     padding: 0.25rem;
   }
 
   .filter-label {
-    width: 160px;
+    width: 100%;
   }
 
   .photo-input,
   .grid-select,
-  .quality-select {
-    width: 180px;
-  }
-}
-
-@media (max-width: 480px) {
-  .filter-container {
-    margin: 0 0.5rem 0.5rem 0.5rem;
-    gap: 0.5rem;
-  }
-
-  .filter-field {
-    width: 180px;
-  }
-
-  .filter-label {
-    width: 140px;
-  }
-
-  .photo-input,
-  .grid-select,
-  .quality-select {
-    width: 160px;
+  .quality-select,
+  .photo-input-wrapper,
+  .rotate-button {
+    width: 100%;
   }
 }
 </style>

@@ -435,12 +435,10 @@ body {
 
 .full-print-button:hover {
   background: #4a7c59;
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(40, 167, 69, 0.4);
 }
 
 .full-print-button:active {
-  transform: translateY(0);
   box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
 }
 
@@ -468,6 +466,21 @@ body {
 
   .app-header {
     padding: 2rem 1rem 1.5rem;
+  }
+
+  .print-section {
+    padding: 0;
+  }
+
+  .full-print-button {
+    font-size: 14px;
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    margin: 0 auto;
+    width: 90%;
   }
 }
 

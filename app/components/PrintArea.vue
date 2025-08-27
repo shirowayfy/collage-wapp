@@ -1,5 +1,5 @@
 <template>
-  <div class="print-area-container">
+  <div class="print-area-container" ref="containerRef">
     <div class="print-area" :style="printAreaStyle">
       <div class="grid-container" :style="gridContainerStyle">
         <div
@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, onMounted, nextTick } from "vue";
 
 // Props
 const props = defineProps({
@@ -69,20 +69,28 @@ const props = defineProps({
 
 // Reactive state
 const loadedImages = ref(0);
-const totalImages = computed(() => props.images.length);
+const totalImages = ref(0);
+const containerRef = ref(null);
+const containerWidth = ref(0);
 
-// Computed properties for display dimensions (always consistent for user)
-const displayWidth = 794; // A4 width at 96 DPI
-const displayHeight = 1123; // A4 height at 96 DPI
+// A4 aspect ratio constant (width:height = 1:1.414)
+const A4_ASPECT_RATIO = 1.414;
+
+// Computed properties for responsive dimensions
+const displayDimensions = computed(() => {
+  const maxWidth = 800; // Maximum width constraint
+  const width = Math.min(containerWidth.value || 794, maxWidth); // fallback to default A4 width, capped at maxWidth
+  const height = Math.round(width * A4_ASPECT_RATIO);
+  return { width, height };
+});
 
 // Computed properties for actual print dimensions
 const actualPrintDimensions = computed(() => {
-  const baseWidth = 794;
-  const baseHeight = 1123;
+  const { width, height } = displayDimensions.value;
   const qualityMultiplier = getQualityMultiplier(props.printQuality);
   return {
-    width: Math.round(baseWidth * qualityMultiplier),
-    height: Math.round(baseHeight * qualityMultiplier),
+    width: Math.round(width * qualityMultiplier),
+    height: Math.round(height * qualityMultiplier),
   };
 });
 
@@ -112,10 +120,10 @@ const displayImages = computed(() => {
   return result.slice(0, maxSlots);
 });
 
-// Styles for display (consistent size)
+// Styles for display (responsive size with A4 aspect ratio)
 const printAreaStyle = computed(() => ({
-  width: `${displayWidth}px`,
-  height: `${displayHeight}px`,
+  width: `${displayDimensions.value.width}px`,
+  height: `${displayDimensions.value.height}px`,
   maxWidth: "100%",
   maxHeight: "100%",
 }));
@@ -162,6 +170,13 @@ const getGridItemStyle = (index) => {
   };
 };
 
+const updateDimensions = () => {
+  if (containerRef.value) {
+    const rect = containerRef.value.getBoundingClientRect();
+    containerWidth.value = rect.width;
+  }
+};
+
 const onImageLoad = () => {
   loadedImages.value++;
 };
@@ -178,16 +193,42 @@ watch(
   }
 );
 
+// Watch for changes in images array
+watch(
+  () => props.images,
+  (newImages) => {
+    totalImages.value = newImages.length;
+  },
+  { immediate: true }
+);
+
+// Lifecycle hooks
+onMounted(async () => {
+  await nextTick();
+  updateDimensions();
+
+  // Set up resize observer for responsive behavior
+  if (typeof ResizeObserver !== "undefined") {
+    const resizeObserver = new ResizeObserver(() => {
+      updateDimensions();
+    });
+
+    if (containerRef.value) {
+      resizeObserver.observe(containerRef.value);
+    }
+  }
+});
+
 // Expose methods and properties for parent component
 defineExpose({
-  displayWidth,
-  displayHeight,
+  displayDimensions,
   actualPrintDimensions,
   gridConfig,
   loadedImages,
   totalImages,
   maxImagesAllowed,
   limitedImages,
+  updateDimensions,
 });
 </script>
 
@@ -198,7 +239,7 @@ defineExpose({
   align-items: center;
   gap: 2rem;
   padding: 2rem;
-  min-height: 100vh;
+  width: 100%;
 }
 
 .print-area {
@@ -206,6 +247,7 @@ defineExpose({
   border: 1px solid #ddd;
   overflow: hidden;
   position: relative;
+  box-sizing: border-box;
 }
 
 .print-area:hover {
@@ -289,11 +331,6 @@ defineExpose({
     padding: 1rem;
   }
 
-  .print-area {
-    transform: scale(0.8);
-    transform-origin: center;
-  }
-
   .info-content {
     flex-direction: column;
     gap: 1rem;
@@ -302,8 +339,8 @@ defineExpose({
 }
 
 @media (max-width: 480px) {
-  .print-area {
-    transform: scale(0.6);
+  .print-area-container {
+    padding: 0.5rem;
   }
 }
 </style>
