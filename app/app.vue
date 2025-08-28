@@ -17,10 +17,13 @@
         />
       </div>
 
-      <!-- Full-width print button -->
+      <!-- Full-width print and save buttons -->
       <div class="print-section">
         <button @click="handlePrint" class="full-print-button">
           Открыть предпросмотр
+        </button>
+        <button @click="saveAsImage" class="save-image-button">
+          Сохранить как изображение
         </button>
       </div>
 
@@ -181,6 +184,125 @@ const handlePrint = () => {
 
 const closePrintModal = () => {
   showPrintModal.value = false;
+};
+
+const saveAsImage = async () => {
+  if (images.value.length === 0) {
+    alert("Пожалуйста, загрузите изображения для печати");
+    return;
+  }
+
+  try {
+    // Create a canvas with high resolution (2x for better quality)
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+
+    // Set canvas size (A4 dimensions in pixels at 300 DPI)
+    const width = 2480; // 210mm * 300 DPI / 25.4
+    const height = 3508; // 297mm * 300 DPI / 25.4
+    canvas.width = width;
+    canvas.height = height;
+
+    // Fill with white background
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+
+    // Draw border
+    ctx.strokeStyle = "black";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, width - 4, height - 4);
+
+    // Calculate grid layout
+    const [rows, cols] = currentGrid.value.split("x").map(Number);
+    const maxImages = rows * cols;
+    const imagesToSave = images.value.slice(0, maxImages);
+
+    const cellWidth = (width - 8) / cols;
+    const cellHeight = (height - 8) / rows;
+
+    // Load and draw images
+    const imagePromises = imagesToSave.map((src, index) => {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const row = Math.floor(index / cols);
+          const col = index % cols;
+
+          const x = 4 + col * cellWidth;
+          const y = 4 + row * cellHeight;
+
+          // Draw cell border
+          ctx.strokeStyle = "black";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, cellWidth, cellHeight);
+
+          // Calculate image dimensions to fit in cell with padding
+          const padding = 8;
+          const maxImgWidth = cellWidth - padding * 2;
+          const maxImgHeight = cellHeight - padding * 2;
+
+          // Calculate scaling to fit image in cell while maintaining aspect ratio
+          const scaleX = maxImgWidth / img.width;
+          const scaleY = maxImgHeight / img.height;
+          const scale = Math.min(scaleX, scaleY);
+
+          const imgWidth = img.width * scale;
+          const imgHeight = img.height * scale;
+
+          // Center image in cell
+          const imgX = x + (cellWidth - imgWidth) / 2;
+          const imgY = y + (cellHeight - imgHeight) / 2;
+
+          // Apply rotation if needed
+          if (rotationAngle.value !== 0) {
+            ctx.save();
+            ctx.translate(imgX + imgWidth / 2, imgY + imgHeight / 2);
+            ctx.rotate((rotationAngle.value * Math.PI) / 180);
+            ctx.drawImage(
+              img,
+              -imgWidth / 2,
+              -imgHeight / 2,
+              imgWidth,
+              imgHeight
+            );
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, imgX, imgY, imgWidth, imgHeight);
+          }
+
+          resolve();
+        };
+        img.onerror = () => resolve(); // Skip failed images
+        img.src = src;
+      });
+    });
+
+    // Wait for all images to load and draw
+    await Promise.all(imagePromises);
+
+    // Convert canvas to blob with high quality
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          // Create download link
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `collage-${currentGrid.value}-${Date.now()}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+      },
+      "image/png",
+      1.0
+    );
+  } catch (error) {
+    console.error("Error saving image:", error);
+    alert("Ошибка при сохранении изображения");
+  }
 };
 
 const executePrint = () => {
@@ -416,6 +538,7 @@ body {
   width: 100%;
   display: flex;
   justify-content: center;
+  gap: 1rem;
   padding: 0 2rem;
   margin-bottom: 1rem;
 }
@@ -441,6 +564,29 @@ body {
 
 .full-print-button:active {
   box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+}
+
+.save-image-button {
+  width: 100%;
+  max-width: 400px;
+  padding: 0.8rem 2rem;
+  background: #6c757d;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.save-image-button:hover {
+  background: #5a6268;
+  box-shadow: 0 4px 12px rgba(108, 117, 125, 0.4);
+}
+
+.save-image-button:active {
+  box-shadow: 0 2px 4px rgba(108, 117, 125, 0.3);
 }
 
 .content-area {
@@ -473,8 +619,28 @@ body {
     padding: 0;
   }
 
-  .full-print-button {
+  .print-section {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .full-print-button,
+  .save-image-button {
     font-size: 14px;
+    max-width: 90%;
+  }
+
+  .full-print-button {
+    position: fixed;
+    bottom: 4.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    margin: 0 auto;
+    width: 90%;
+  }
+
+  .save-image-button {
     position: fixed;
     bottom: 1rem;
     left: 50%;
