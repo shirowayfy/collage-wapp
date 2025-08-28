@@ -327,7 +327,8 @@ const executePrint = () => {
     // Small delay to ensure everything is loaded
     setTimeout(() => {
       printWindow.print();
-      printWindow.close();
+      // Don't close the window automatically - let user close it manually
+      // printWindow.close();
     }, 100);
   };
 
